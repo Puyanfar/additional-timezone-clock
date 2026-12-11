@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+.atc-panel-box {
+    spacing: 6px;
+}
+
+.atc-place-label {
+    font-weight: 500;
+}
+
+.atc-time-label {
+    font-feature-settings: "tnum";
+}
+
+.atc-day-badge {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.atc-popover-item {
+    padding-top: 8px;
+    padding-bottom: 10px;
+}
+
+.atc-popover-box {
+    min-width: 240px;
+    spacing: 4px;
+}
+
+.atc-popover-title {
+    font-weight: 700;
+    font-size: 1.05em;
+}
+
+.atc-popover-time {
+    font-weight: 700;
+    font-size: 1.8em;
+    font-feature-settings: "tnum";
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.atc-popover-date {
+    font-size: 0.95em;
+}
+
+.atc-popover-meta {
+    font-size: 0.85em;
+    opacity: 0.72;
+    padding-top: 2px;
+}

@@ -1,0 +1,28 @@
+{
+  "name": "additional-timezone-clock",
+  "version": "1.0.0",
+  "description": "GNOME Shell extension displaying a customizable additional timezone clock next to the default top-bar clock.",
+  "type": "module",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/puyanfar/additional-timezone-clock.git"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "pack": "node scripts/pack.mjs",
+    "install-ext": "node scripts/install.mjs",
+    "clean": "rm -rf build build-tests dist"
+  },
+  "devDependencies": {
+    "@girs/adw-1": "^5.6.0",
+    "@girs/gjs": "^5.6.0",
+    "@girs/gnome-shell": "^51.0.1",
+    "@girs/gnomedesktop-4.0": "^5.6.0",
+    "@girs/gtk-4.0": "^5.6.0",
+    "typescript": "^7.0.2"
+  }
+}

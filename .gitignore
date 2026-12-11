@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build & packaging outputs
+build/
+build-tests/
+dist/
+*.shell-extension.zip
+
+# Compiled GSettings schemas
+gschemas.compiled
+
+# Editor / OS artifacts
+.DS_Store
+*.swp
+*.swo

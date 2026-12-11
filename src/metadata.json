@@ -1,0 +1,12 @@
+{
+  "uuid": "additional-timezone-clock@puyanfar.github.io",
+  "name": "Additional Timezone Clock",
+  "description": "Display a customizable second clock for any country and timezone right next to GNOME's top-bar clock.",
+  "shell-version": [
+    "50",
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.additional-timezone-clock",
+  "gettext-domain": "additional-timezone-clock@puyanfar.github.io",
+  "url": "https://github.com/puyanfar/additional-timezone-clock"
+}

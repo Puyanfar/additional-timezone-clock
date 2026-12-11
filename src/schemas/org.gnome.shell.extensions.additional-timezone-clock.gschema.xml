@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.additional-timezone-clock"
+          path="/org/gnome/shell/extensions/additional-timezone-clock/">
+    <key name="timezone" type="s">
+      <default>'UTC'</default>
+      <summary>Selected IANA timezone</summary>
+      <description>The IANA timezone identifier displayed by the additional top-bar clock (for example, America/New_York or UTC).</description>
+    </key>
+
+    <key name="position" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="right"/>
+      </choices>
+      <default>'right'</default>
+      <summary>Position relative to the default clock</summary>
+      <description>Whether to show the additional clock to the left or right of GNOME's default top-bar clock.</description>
+    </key>
+
+    <key name="show-label" type="b">
+      <default>true</default>
+      <summary>Show place or timezone label</summary>
+      <description>Whether to display the city, timezone abbreviation, or custom text alongside the time.</description>
+    </key>
+
+    <key name="label-mode" type="s">
+      <choices>
+        <choice value="city"/>
+        <choice value="abbreviation"/>
+        <choice value="custom"/>
+      </choices>
+      <default>'city'</default>
+      <summary>Label display mode</summary>
+      <description>How the text label alongside the clock is derived: city name, timezone abbreviation, or custom text.</description>
+    </key>
+
+    <key name="custom-label" type="s">
+      <default>''</default>
+      <summary>Custom clock label</summary>
+      <description>Optional custom text shown next to the additional clock when label-mode is set to custom.</description>
+    </key>
+
+    <key name="time-format" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="12h"/>
+        <choice value="24h"/>
+      </choices>
+      <default>'system'</default>
+      <summary>Time format</summary>
+      <description>Follow GNOME's system 12-hour or 24-hour clock format, or override it explicitly.</description>
+    </key>
+
+    <key name="show-seconds" type="b">
+      <default>false</default>
+      <summary>Show seconds</summary>
+      <description>Display seconds in the additional top-bar clock.</description>
+    </key>
+
+    <key name="show-day-offset" type="b">
+      <default>true</default>
+      <summary>Show day difference badge</summary>
+      <description>Show a compact badge such as +1d or -1d when the selected timezone is on a different calendar date than local time.</description>
+    </key>
+  </schema>
+</schemalist>
