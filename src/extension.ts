@@ -22,6 +22,7 @@ import {
     type PopoverClockDetails,
     type TimeFormatMode,
 } from './lib/clockFormatter.js';
+import {loadTimezoneCatalog} from './lib/timezones.js';
 
 class AdditionalTimezoneIndicator extends PanelMenu.Button {
     static {
@@ -163,8 +164,10 @@ export default class AdditionalTimezoneClockExtension extends Extension {
     private _interfaceSignalId: number | null = null;
     private _wallClockSignalId: number | null = null;
     private _timeoutId: number | null = null;
+    private _cancellable: Gio.Cancellable | null = null;
 
     override enable(): void {
+        this._cancellable = new Gio.Cancellable();
         this._settings = this.getSettings();
         this._interfaceSettings = new Gio.Settings({
             schema_id: 'org.gnome.desktop.interface',
@@ -199,9 +202,23 @@ export default class AdditionalTimezoneClockExtension extends Extension {
         this._addIndicator();
         this._refresh();
         this._scheduleNextTick();
+
+        loadTimezoneCatalog(this._cancellable)
+            .then(() => {
+                if (this._indicator)
+                    this._refresh();
+            })
+            .catch(() => {
+                // Ignore cancellation on disable; fallback city labels remain available.
+            });
     }
 
     override disable(): void {
+        if (this._cancellable) {
+            this._cancellable.cancel();
+            this._cancellable = null;
+        }
+
         if (this._timeoutId !== null) {
             GLib.Source.remove(this._timeoutId);
             this._timeoutId = null;

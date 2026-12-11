@@ -11,6 +11,9 @@ import {
     toTargetDateTime,
     type ClockFormatOptions,
 } from '../src/lib/clockFormatter.js';
+import {loadTimezoneCatalog} from '../src/lib/timezones.js';
+
+await loadTimezoneCatalog();
 
 function assert(condition: unknown, message: string): void {
     if (!condition)

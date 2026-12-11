@@ -15,17 +15,39 @@ export interface TimezoneEntry {
 const ZONEINFO_DIR = '/usr/share/zoneinfo';
 
 let cachedCatalog: TimezoneEntry[] | null = null;
+let pendingCatalogLoad: Promise<TimezoneEntry[]> | null = null;
 
-function readTextFile(path: string): string | null {
-    const file = Gio.File.new_for_path(path);
-    if (!file.query_exists(null))
-        return null;
-
-    const [ok, contents] = file.load_contents(null);
-    if (!ok)
-        return null;
-
-    return new TextDecoder('utf-8').decode(contents);
+function readTextFileAsync(
+    path: string,
+    cancellable: Gio.Cancellable | null = null,
+): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+        const file = Gio.File.new_for_path(path);
+        file.load_contents_async(cancellable, (source, result) => {
+            if (!source) {
+                resolve(null);
+                return;
+            }
+            try {
+                const [ok, contents] = source.load_contents_finish(result);
+                if (!ok) {
+                    resolve(null);
+                    return;
+                }
+                resolve(new TextDecoder('utf-8').decode(contents));
+            } catch (err) {
+                if (err instanceof GLib.Error && err.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+                    resolve(null);
+                    return;
+                }
+                if (err instanceof GLib.Error && err.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                    reject(err);
+                    return;
+                }
+                resolve(null);
+            }
+        });
+    });
 }
 
 export function deriveCityName(tzId: string): string {
@@ -48,9 +70,8 @@ export function formatUtcOffset(offsetMicroseconds: number | bigint): string {
     return `UTC${sign}${hh}:${mm}`;
 }
 
-function loadIsoCountryNames(): Map<string, string> {
+function parseIsoCountryNames(content: string | null): Map<string, string> {
     const map = new Map<string, string>();
-    const content = readTextFile(`${ZONEINFO_DIR}/iso3166.tab`);
     if (!content)
         return map;
 
@@ -85,14 +106,13 @@ function resolveCountryName(
 }
 
 function parseZoneTab(
-    filename: string,
+    content: string | null,
     entriesById: Map<string, {
         id: string;
         countryCodes: Set<string>;
         regionNote: string;
     }>,
 ): void {
-    const content = readTextFile(`${ZONEINFO_DIR}/${filename}`);
     if (!content)
         return;
 
@@ -168,84 +188,103 @@ function buildSearchText(
         .toLowerCase();
 }
 
-export function getTimezoneCatalog(): TimezoneEntry[] {
+export function getLoadedTimezoneCatalog(): TimezoneEntry[] {
+    return cachedCatalog ?? [];
+}
+
+export async function loadTimezoneCatalog(
+    cancellable: Gio.Cancellable | null = null,
+): Promise<TimezoneEntry[]> {
     if (cachedCatalog)
         return cachedCatalog;
 
-    const isoMap = loadIsoCountryNames();
-    const regionDisplayNames = createRegionDisplayNames();
-    const entriesById = new Map<string, {
-        id: string;
-        countryCodes: Set<string>;
-        regionNote: string;
-    }>();
+    if (!pendingCatalogLoad) {
+        pendingCatalogLoad = (async () => {
+            const [isoContent, zoneTabContent, zone1970Content] = await Promise.all([
+                readTextFileAsync(`${ZONEINFO_DIR}/iso3166.tab`, cancellable),
+                readTextFileAsync(`${ZONEINFO_DIR}/zone.tab`, cancellable),
+                readTextFileAsync(`${ZONEINFO_DIR}/zone1970.tab`, cancellable),
+            ]);
 
-    // Parse zone.tab first so every country preserves its own canonical city entry,
-    // then merge zone1970.tab for multi-country mappings and newer zones.
-    parseZoneTab('zone.tab', entriesById);
-    parseZoneTab('zone1970.tab', entriesById);
+            const isoMap = parseIsoCountryNames(isoContent);
+            const regionDisplayNames = createRegionDisplayNames();
+            const entriesById = new Map<string, {
+                id: string;
+                countryCodes: Set<string>;
+                regionNote: string;
+            }>();
 
-    // Ensure all runtime-supported IANA zones are also present as a fallback.
-    if (typeof Intl.supportedValuesOf === 'function') {
-        for (const tzId of Intl.supportedValuesOf('timeZone')) {
-            if (!entriesById.has(tzId) && tzId !== 'UTC') {
-                entriesById.set(tzId, {
-                    id: tzId,
-                    countryCodes: new Set(),
-                    regionNote: '',
+            // Parse zone.tab first so every country preserves its own canonical city entry,
+            // then merge zone1970.tab for multi-country mappings and newer zones.
+            parseZoneTab(zoneTabContent, entriesById);
+            parseZoneTab(zone1970Content, entriesById);
+
+            // Ensure all runtime-supported IANA zones are also present as a fallback.
+            if (typeof Intl.supportedValuesOf === 'function') {
+                for (const tzId of Intl.supportedValuesOf('timeZone')) {
+                    if (!entriesById.has(tzId) && tzId !== 'UTC') {
+                        entriesById.set(tzId, {
+                            id: tzId,
+                            countryCodes: new Set(),
+                            regionNote: '',
+                        });
+                    }
+                }
+            }
+
+            const catalog: TimezoneEntry[] = [
+                {
+                    id: 'UTC',
+                    city: 'UTC',
+                    countryCodes: [],
+                    countries: ['Coordinated Universal Time'],
+                    regionNote: 'Universal Standard Time (GMT)',
+                    searchText: 'utc gmt coordinated universal time greenwich +00:00',
+                },
+            ];
+
+            for (const raw of entriesById.values()) {
+                if (raw.id === 'UTC')
+                    continue;
+
+                const countryCodes = Array.from(raw.countryCodes);
+                const countries = countryCodes.map(code =>
+                    resolveCountryName(code, isoMap, regionDisplayNames),
+                );
+                const city = deriveCityName(raw.id);
+
+                catalog.push({
+                    id: raw.id,
+                    city,
+                    countryCodes,
+                    countries,
+                    regionNote: raw.regionNote,
+                    searchText: buildSearchText(raw.id, city, countryCodes, countries, raw.regionNote),
                 });
             }
-        }
-    }
 
-    const catalog: TimezoneEntry[] = [
-        {
-            id: 'UTC',
-            city: 'UTC',
-            countryCodes: [],
-            countries: ['Coordinated Universal Time'],
-            regionNote: 'Universal Standard Time (GMT)',
-            searchText: 'utc gmt coordinated universal time greenwich +00:00',
-        },
-    ];
+            const utcEntry = catalog[0];
+            const rest = catalog.slice(1).sort((a, b) => {
+                const countryA = a.countries[0] ?? a.id;
+                const countryB = b.countries[0] ?? b.id;
+                const countryCmp = countryA.localeCompare(countryB);
+                if (countryCmp !== 0)
+                    return countryCmp;
+                return a.city.localeCompare(b.city);
+            });
 
-    for (const raw of entriesById.values()) {
-        if (raw.id === 'UTC')
-            continue;
-
-        const countryCodes = Array.from(raw.countryCodes);
-        const countries = countryCodes.map(code =>
-            resolveCountryName(code, isoMap, regionDisplayNames),
-        );
-        const city = deriveCityName(raw.id);
-
-        catalog.push({
-            id: raw.id,
-            city,
-            countryCodes,
-            countries,
-            regionNote: raw.regionNote,
-            searchText: buildSearchText(raw.id, city, countryCodes, countries, raw.regionNote),
+            cachedCatalog = [utcEntry, ...rest];
+            return cachedCatalog;
+        })().finally(() => {
+            pendingCatalogLoad = null;
         });
     }
 
-    const utcEntry = catalog[0];
-    const rest = catalog.slice(1).sort((a, b) => {
-        const countryA = a.countries[0] ?? a.id;
-        const countryB = b.countries[0] ?? b.id;
-        const countryCmp = countryA.localeCompare(countryB);
-        if (countryCmp !== 0)
-            return countryCmp;
-        return a.city.localeCompare(b.city);
-    });
-
-    cachedCatalog = [utcEntry, ...rest];
-    return cachedCatalog;
+    return pendingCatalogLoad;
 }
 
 export function findTimezoneEntry(tzId: string): TimezoneEntry {
-    const catalog = getTimezoneCatalog();
-    const match = catalog.find(entry => entry.id === tzId);
+    const match = cachedCatalog?.find(entry => entry.id === tzId);
     if (match)
         return match;
 

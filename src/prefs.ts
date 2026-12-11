@@ -26,7 +26,7 @@ import {
 import {
     findTimezoneEntry,
     formatUtcOffset,
-    getTimezoneCatalog,
+    loadTimezoneCatalog,
     type TimezoneEntry,
 } from './lib/timezones.js';
 
@@ -63,6 +63,7 @@ interface RowWidgets {
 
 function presentTimezonePicker(
     parentWindow: Adw.PreferencesWindow,
+    catalog: TimezoneEntry[],
     selectedTimezoneId: string,
     effectiveFormat: '12h' | '24h',
     onSelect: (tzId: string) => void,
@@ -89,7 +90,6 @@ function presentTimezonePicker(
 
     const nowLocal = GLib.DateTime.new_now_local();
     const listStore = new Gio.ListStore({item_type: TimezoneRowItem.$gtype});
-    const catalog = getTimezoneCatalog();
     for (const entry of catalog)
         listStore.append(new TimezoneRowItem(entry, nowLocal));
 
@@ -280,6 +280,9 @@ function presentTimezonePicker(
 
 export default class AdditionalTimezoneClockPreferences extends ExtensionPreferences {
     override async fillPreferencesWindow(window: Adw.PreferencesWindow): Promise<void> {
+        const cancellable = new Gio.Cancellable();
+        const catalog = await loadTimezoneCatalog(cancellable);
+
         const settings = this.getSettings();
         const interfaceSettings = new Gio.Settings({
             schema_id: 'org.gnome.desktop.interface',
@@ -500,7 +503,7 @@ export default class AdditionalTimezoneClockPreferences extends ExtensionPrefere
                 options.timeFormat,
                 options.systemClockFormat,
             );
-            presentTimezonePicker(window, options.timezoneId, effectiveFormat, tzId => {
+            presentTimezonePicker(window, catalog, options.timezoneId, effectiveFormat, tzId => {
                 settings.set_string('timezone', tzId);
             });
         });
@@ -559,6 +562,7 @@ export default class AdditionalTimezoneClockPreferences extends ExtensionPrefere
         });
 
         window.connect('close-request', () => {
+            cancellable.cancel();
             if (previewTimeoutId !== null) {
                 GLib.Source.remove(previewTimeoutId);
                 previewTimeoutId = null;

@@ -4,7 +4,7 @@ import {
     deriveCityName,
     findTimezoneEntry,
     formatUtcOffset,
-    getTimezoneCatalog,
+    loadTimezoneCatalog,
     searchTimezones,
 } from '../src/lib/timezones.js';
 
@@ -18,8 +18,8 @@ function assertEqual<T>(actual: T, expected: T, message: string): void {
         throw new Error(`Assertion failed: ${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
 }
 
-// 1. Catalog loads all countries & multi-timezone countries
-const catalog = getTimezoneCatalog();
+// 1. Catalog loads all countries & multi-timezone countries asynchronously
+const catalog = await loadTimezoneCatalog();
 assert(catalog.length >= 400, `Expected >= 400 timezones, got ${catalog.length}`);
 assertEqual(catalog[0].id, 'UTC', 'UTC should be the first entry in catalog');
 
